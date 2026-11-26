@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Coast Flight — a 3D flight game</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1026; font-family: "Segoe UI", system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #eef4ff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  #mission-card { position: absolute; top: 14px; left: 14px; background: rgba(8,16,32,.72); border: 1px solid rgba(120,200,255,.45); border-left: 5px solid #39c8ff; border-radius: 8px; padding: 10px 14px; max-width: 430px; }
+  #mission-name { font-size: 19px; font-weight: 800; letter-spacing: .5px; }
+  #mission-stage { font-size: 13px; color: #ffd75e; font-weight: 700; margin-top: 3px; }
+  #mission-objective { font-size: 13px; margin-top: 4px; color: #cfe4ff; }
+  #atc-card { position: absolute; top: 14px; right: 14px; text-align: right; background: rgba(8,16,32,.72); border: 1px solid rgba(120,200,255,.45); border-radius: 8px; padding: 10px 14px; max-width: 430px; }
+  #atc-tower { font-size: 13px; font-weight: 800; color: #8fd8ff; letter-spacing: .5px; }
+  #atc-message { font-size: 14px; margin-top: 4px; }
+  #score-line { font-size: 13px; color: #ffd75e; font-weight: 700; margin-top: 5px; }
+  #gauges { position: absolute; right: 14px; bottom: 14px; background: rgba(8,16,32,.78); border: 1px solid rgba(120,200,255,.45); border-radius: 8px; padding: 10px 12px; width: 208px; }
+  #horizon { display: block; width: 180px; height: 90px; border-radius: 6px; border: 1px solid #39ff88; margin: 0 auto 8px; background: #0a1410; }
+  .gauge-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; padding: 2px 0; }
+  .gauge-row span { color: #8fd8ff; font-weight: 700; font-size: 12px; letter-spacing: 1px; }
+  .gauge-row b { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 19px; }
+  .gauge-row i { font-style: normal; color: #9fb4cc; font-size: 11px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 0; }
+  .bar-row span { color: #8fd8ff; font-weight: 700; width: 38px; }
+  .bar-row .bar { flex: 1; height: 9px; background: rgba(255,255,255,.15); border-radius: 5px; overflow: hidden; }
+  .bar-row .bar div { height: 100%; background: #39ff88; }
+  .bar-row b { font-family: ui-monospace, Consolas, monospace; width: 38px; text-align: right; }
+  #minimap-wrap { position: absolute; left: 14px; bottom: 14px; background: rgba(8,16,32,.78); border: 1px solid rgba(120,200,255,.45); border-radius: 8px; padding: 8px; }
+  #minimap { display: block; border-radius: 4px; }
+  #minimap-label { text-align: center; font-size: 11px; color: #9fb4cc; margin-top: 5px; letter-spacing: 1px; }
+  #center-message { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); max-width: 640px; text-align: center; font-size: 21px; font-weight: 800; color: #fff; background: rgba(8,16,32,.72); border: 1px solid rgba(255,215,94,.6); border-radius: 10px; padding: 12px 22px; opacity: 0; transition: opacity .4s; }
+  #controls-hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); font-size: 12px; color: #bcd4ee; background: rgba(8,16,32,.6); padding: 5px 12px; border-radius: 20px; white-space: nowrap; }
+  #title-screen { display: none; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,12,28,.82), rgba(6,12,28,.55) 55%, rgba(6,12,28,.85)); pointer-events: auto; text-align: center; padding-top: 9vh; overflow-y: auto; }
+  #title-screen h1 { font-size: 54px; letter-spacing: 4px; margin: 0; color: #ffd75e; text-shadow: 0 3px 18px rgba(0,0,0,.9); }
+  #title-screen .sub { font-size: 17px; color: #dfeeff; margin: 8px 0 22px; }
+  #mission-list { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .mission-btn { pointer-events: auto; cursor: pointer; width: 560px; max-width: 88vw; text-align: left; background: rgba(10,22,44,.85); border: 1px solid #39c8ff; border-radius: 10px; color: #eef4ff; padding: 12px 18px; font-family: inherit; }
+  .mission-btn:hover { background: rgba(24,48,88,.95); border-color: #ffd75e; }
+  .mission-btn b { display: block; font-size: 18px; }
+  .mission-btn span { display: block; font-size: 13px; color: #cfe4ff; margin-top: 3px; }
+  .mission-btn em { display: block; font-style: normal; font-size: 12px; color: #ffd75e; margin-top: 4px; }
+  #title-screen .keys { font-size: 14px; color: #bcd4ee; margin-top: 24px; }
+  #title-screen .foot { font-size: 12px; color: #8fa8c8; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="game" aria-label="Ember Coast Flight: fly a bush plane over Ember Coast, through rings, and land at Ember Field or Coral Strip"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
